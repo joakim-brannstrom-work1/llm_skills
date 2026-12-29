@@ -43,6 +43,12 @@ Ddoc special sections start with a keyword followed by a colon. Several are
 | `Copyright:` | Legal information | Keep |
 | `License:` | Legal information | Keep |
 | `Debug:` | Debug-level docs (excluded from release) | In scope like other prose |
+| `Params:` | Parameter list | The doc section for parameters - `name is description` (or `name = description`); see `doc-comments.md` |
+| `Returns:` | Return value | The doc section for the return value; a one-line `/// Returns: ...` is valid |
+| `Throws:` | Failure modes | Part of the caller contract - keep |
+
+Language doc-comment conventions (`Params:`/`Returns:` sections, Python
+docstrings, JSDoc, ...): `doc-comments.md`.
 
 ## Formatting Elements
 

@@ -1,114 +1,78 @@
 ---
 name: fix-comments
 description: >-
-  Clean up and condense comments in source code. Scope covers all comment
-  forms — ddoc (`/** */`, `///`, `/++ ...`) is not protected — plus comments
-  and descriptive strings in unittests (UDA description strings, assert
-  messages). Remove redundant, obvious, and outdated comments while keeping
-  those that explain non-obvious behavior. Also strips references to
-  plan/requirement artifacts (task IDs, phases, decision points, gates) from
-  comments, test strings, and docs; plan references are never kept because
-  plan documents are ephemeral. Also strips temporal/change-log comments
-  ("no longer", "used to", "is gone") and design-doc citations (section
-  references like §N.N, decision tags like D-ESC, requirement IDs like
-  FR-09). Use when asked to review, clean, fix,
-  improve, or refactor comments in any source code, or to remove dangling
-  plan-artifact references. Triggers on: fix comments, clean comments,
-  remove comments, comment cleanup, comment quality, redundant comments,
-  outdated comments, plan artifact references, requirement ID cleanup, strip
-  task references, remove gate references, line reference cleanup, temporal
-  comments, change-log comments, design section references, decision tags.
-version: 1.6.4
+  Clean up, condense and fix source comments: drop redundant, outdated,
+  temporal and plan-artifact comments; rewrite doc comments as the caller
+  contract. Use when asked to fix, clean or review comments. Triggers on:
+  fix comments, clean comments, remove comments, comment cleanup, redundant
+  comments, outdated comments, doc comments, docstrings, plan artifact
+  references, temporal comments.
+version: 1.7.0
 ---
 
 # Fix Comments Skill
 
-Comments should explain **why** and **what's non-obvious**, not **what** the code
-literally does. If the code is self-documenting, the comment is redundant.
+Comments explain **why** and **what's non-obvious**, not **what** the code
+does. A doc comment is the API contract for the caller: purpose, parameters,
+return value, failure modes - not how the body works. Self-documenting code
+needs no comment.
 
 ## When to Use
 
-Use this skill when the user asks to:
-- Remove, clean up, condense, or fix comments in source code
-- Review comment quality; fix outdated comments that no longer match the code
-- Strip references to plan/requirement artifacts from comments, test strings, or docs
+Use when asked to clean up, condense or fix comments, review comment quality,
+or strip plan artifacts from comments, test strings or docs.
 
-## Scope
-## Scope
+## Rules
 
-**In scope** (judged by the decision rules):
-- All comment forms, including ddoc, which is **not protected** (`references/ddoc.md`).
-- Comments inside unittests.
-- Descriptive string literals: UDA description strings `@("...")` on
-  unittests, and strings used inside unittests (assert messages, expected
-  outputs) - they commonly carry plan-artifact references
-  (`references/plan-artifacts.md`).
-- Markdown docs (design docs, AGENTS.md, docstrings) and anchor links.
+Classify each comment KEEP, REMOVE, REWRITE, or UNSURE. Enforce the style and
+decision rules in `references/decision-rules.md`. Core rules:
 
-**Out of scope**: identifiers, non-descriptive string literals - left in
-place, listed in the report, never skipped silently.
-
-A string rewrite inside a unittest may require a minimal test rewrite
-(reworded assert, shortened description): same assertions, same expected
-values, same coverage.
-
-**Plan references are never kept.** Plan/requirement documents are ephemeral,
-so every in-scope reference is removed or rephrased.
-
-## Classification
-
-Classify each comment as KEEP, REMOVE, REWRITE, or UNSURE.
-See `references/decision-rules.md` for concrete patterns and style rules.
+- **Contract, not implementation**: doc comments give the caller contract
+  (purpose, `Params:`, `Returns:`, failures) in the language's doc syntax -
+  not the body's steps, a restated signature, or other functions' internals.
+  Formats: `references/doc-comments.md`; D ddoc: `references/ddoc.md`.
+- **No history**: comments describe today's code - no "now", "no longer",
+  "used to", no task/phase/decision/requirement IDs; plan artifacts are
+  ephemeral (`references/plan-artifacts.md`).
+- **Remove noise**: obvious restatements, section banners, line-number refs.
+- **Keep signal**: the non-obvious why, invariants, hazards, contracts.
+- **Scope**: all comment forms (doc comments included - not protected),
+  unittest comments and descriptive strings, markdown docs. Identifiers and
+  non-descriptive strings are out of scope - list them in the report.
+- **Diff-scoped passes**: scope is the lines added vs a base commit - base
+  lines keep their style; added comment blocks over 5 lines compress to 5.
+- **Tests**: a unittest string rewrite may need a minimal test rewrite (same
+  assertions, values, coverage). A comment-only change still needs a rebuild
+  plus the full test run.
 
 ## Workflow
 
-See `references/workflow.md` for detailed steps. The run is a checkpointed
-per-file loop - only on-disk state (todo, edited files, report) survives
-compression.
+Checkpointed per-file loop; only on-disk state (todo, edits, report)
+survives compression. Details: `references/workflow.md`.
 
-1. **Discovery** - List target files, write the todo list to disk. Do not read file contents.
-2. **Per-file loop** - Read one file, classify tersely, edit (verified after every edit), verify, mark DONE in the todo, append the report section to disk, drop the file.
-3. **Report** - Present the on-disk report, clean up scratch files.
+1. **Discovery** - list target files, write the todo list to disk. Do not read file contents.
+2. **Per-file loop** - read one file, classify tersely, edit (verify after every edit), verify, mark DONE in the todo, append the report section to disk, drop the file.
+3. **Report** - present the on-disk report, clean up scratch files.
 
 ## Special Cases
 
-- **Unit tests**: keep test purpose descriptions and limitation notes;
-  plan-ref removals may need a minimal rewrite that preserves behavior.
-- **Outdated comments**: update to match code, don't just remove.
-- **D code (ddoc)**: in scope like regular comments. `Example:`/`Examples:`
-  are compiled and run as tests - a change must not alter what they verify;
-  report every touched section. `Copyright:`/`License:`/`Authors:` kept.
-  See `references/ddoc.md`.
-- **Plan-artifact references**: removal is rephrasing, not deletion;
-  in-scope references are never kept (ephemeral documents). Design-doc
-  citations are plan artifacts too: section refs, decision tags,
-  requirement IDs. See `references/plan-artifacts.md`.
-- **Temporal / change-log comments**: comments narrating the change
-  ("now", "no longer", "is gone", "used to") describe history, not
-  behavior - rewrite to present tense. See `references/decision-rules.md`.
-- **Diff-scoped passes**: the scope is the lines added vs a base commit, not
-  the whole file - base (context) lines keep their existing style, plan refs
-  included. Added comment blocks longer than 5 lines are compressed to at
-  most 5. Prose stays ASCII; glyphs that quote real UI output in mocks and
-  check strings stay. See `references/decision-rules.md`.
+- **D ddoc**: `Example:`/`Examples:` are compiled tests - don't change what
+  they verify; `Copyright:`/`License:`/`Authors:` kept.
+- **Outdated comments**: update to match the code, don't just remove.
+- **Unit tests**: keep purpose descriptions and limitation notes.
 
 ## Anti-Patterns
 
 - **Over-removal**: good comments add signal - don't strip all comments.
-- **Bulk reads**: process one file at a time; only on-disk state survives compression.
-- **Line-number drift**: track line shifts after each removal.
-- **Ignoring context**: a comment may seem redundant in isolation but add value when skimming.
-- **Treating ddoc as untouchable**: docs-generation is not a keep-reason.
-- **Silent test changes**: confirm unittest rewrites change nothing and report them.
-- **Aggressive test cleanup**: test comments explain intent assertions alone don't show.
-- **Skipping verification on comment-only edits**: ddoc `Example:` sections
-  and unittest strings compile, and vocabulary/golden gates read them -
-  a comment-only change still requires a rebuild plus the full test run.
+- **Doc comments are not untouchable**: docs-generation is not a keep-reason.
+- **Implementation narration in a doc comment**: the body's steps are not the API.
+- **Silent test changes** or skipping verification on comment-only edits.
 
 ## References
 
-- Decision rules and style guidelines: `references/decision-rules.md`
-- Detailed workflow: `references/workflow.md`
-- Ddoc handling for D code: `references/ddoc.md`
-- Plan-artifact reference removal: `references/plan-artifacts.md`
-- Utility scripts: `scripts/README.md`
+- Decision rules and style: `references/decision-rules.md`
+- Workflow: `references/workflow.md`
+- Language doc comments: `references/doc-comments.md`
+- D ddoc: `references/ddoc.md`
+- Plan artifacts: `references/plan-artifacts.md`
+- Scripts: `scripts/README.md`
