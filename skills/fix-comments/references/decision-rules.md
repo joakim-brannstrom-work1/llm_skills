@@ -27,9 +27,7 @@ When rewriting or evaluating comments, enforce these style guidelines:
   with", "used to", "no longer").
 - **No commentary on other functions' internals**: Do not explain another
   function's in-depth behavior from a call site. Exception: a bug or workaround
-  note that explains why the surrounding code is safe. For ddoc function docs
-  this extends to a one-home-per-contract rule - see
-  "Function Ddoc: Usage Contract, Not Implementation" below.
+  note that explains why the surrounding code is safe.
 - **Spaced dashes, no em dashes**: Use a spaced " - " instead of the em dash
   "—". Applies to comments and docs.
 - **No semicolon splices**: Connect clauses with a comma or start a new
@@ -53,9 +51,10 @@ When rewriting or evaluating comments, enforce these style guidelines:
 ## Function Ddoc: Usage Contract, Not Implementation
 
 A function's ddoc is its usage contract: what it does, what the caller must
-provide, and what comes out. It is not a walkthrough of the implementation and
-not a digest of other components' comments. This applies to ddoc exactly like
-regular comments; the failure mode is a large doc block that narrates how
+provide, and what comes out. Write it for a developer who will *use* the code,
+not for someone reading the body. It is not a walkthrough of the implementation
+and not a digest of other components' comments. This applies to ddoc exactly
+like regular comments; the failure mode is a large doc block that narrates how
 callees and callers work while the reader wanted to know how to call it.
 
 Structure for API functions whose comment is the contract:
@@ -65,6 +64,12 @@ Structure for API functions whose comment is the contract:
   obligations (pre-filtering, keying, normalization, forbidden inputs).
 - `Returns:` section: the function-specific decision rule (input -> output),
   plus pointers to contracts owned elsewhere.
+- The failures and guarantees the caller needs (throws, no-op, idempotent).
+
+Parameters and returns go in the language's section syntax, never in prose:
+ddoc `Params:`/`Returns:`, a Python docstring's `Args:`/`Returns:`/`Raises:` -
+see `references/doc-comments.md`. A structured doc comment may run longer
+than the 2-line comment limit; the summary sentence stays 1-2 lines.
 
 Rules:
 
@@ -84,10 +89,21 @@ Rules:
   The full design rationale belongs where the constraint is implemented.
 - **A moved contract may make the owning doc longer** - that is correct even
   if the field doc becomes the longest comment in the struct.
+- **No body narration, no signature restatement, no other function's
+  internals.** The doc comment never lists the body's steps ("close the
+  transport, fail the pending calls, wait in 10 ms slices, kill and reap the
+  child, ..."), never restates what the signature already shows ("Not
+  nothrow: ..."), and never explains another function's internals
+  ("executeFunc's try/catch is the backstop"). Body detail stays in the body
+  as a plain comment, and only when it explains a non-obvious hazard.
 
-| Before (30-line doc block) | After |
-|----------------------------|-------|
-| Explains the caller's prune loop, the callee's exhausted flag, and the ordering rationale inline | Purpose line + `Params:` obligations + `Returns:` with the function's own add rule and "the field contracts are documented on `ReconcilePlan`" |
+| Before (implementation narration) | After (contract) |
+|-----------------------------------|------------------|
+| `/// Graceful stop message handler (the owner's shutdown path): close the transport so the child sees stdin EOF, fail the pending calls, wait in 10 ms slices ...` | `/// Gracefully shuts down the MCP client.` |
+| `/// Model tool call entry point: tool is the ... Returns a promise ...` | `/** Model tool call entry point.` + `Params:` + `Returns:` sections |
+| `/// ... Not nothrow: executeFunc's try/catch is the backstop.` | drop - the signature shows it; another function's internals |
+| `/// Test seam: the repeating-tick interval currently armed in ms; 0 = no tick (request message; tests only).` | `/** Test seam (request message; tests only).` + `Returns: the armed repeating-tick interval in ms; 0 = no tick armed.` |
+| Explains the caller's prune loop, the callee's exhausted flag, and the ordering rationale inline (30-line doc block) | Purpose line + `Params:` obligations + `Returns:` with the function's own add rule and "the field contracts are documented on `ReconcilePlan`" |
 
 ## Temporal and Change-Log Comments
 
@@ -130,6 +146,9 @@ was written, it is narration, not documentation.
 | Change narration | `the speed and state chips are gone: the state is the row's word now` | Same |
 | Review-finding citation | `(review finding: Ctrl+K above the sheet used to do exactly that)` | Process artifact that duplicates the adjacent clause |
 | Task attribution | `Task 28's note: the v4 status row has to hide ...` | Cites a plan artifact and the old implementation |
+| Implementation narration in a doc comment | `/// Graceful stop handler: close the transport, fail the pending calls, wait in 10 ms slices, kill and reap ...` before `stop()` | A doc comment states the caller contract, not the body's steps |
+| Signature restatement | `/// Not nothrow: executeFunc's try/catch is the backstop.` | The signature already says it; the rest is another function's internals |
+| Params/returns in prose | `/// ... the tool name. Returns a promise ...` | Use the language's section syntax (`Params:`/`Returns:`, `Args:`/`Returns:`) - see `references/doc-comments.md` |
 
 Task references into a plan or requirements document are a distinct case — the referenced documents are ephemeral and the references are never kept: see `references/plan-artifacts.md` for scope rules (comments, test strings, docs vs. code) and rephrasing patterns.
 
@@ -179,6 +198,13 @@ Also in scope inside unittests (see `SKILL.md` Scope):
 These commonly carry plan-artifact references, which must be removed or
 rephrased. A minimal rewrite of the test itself is allowed when the string
 change requires it; the test must verify exactly the same thing afterwards.
+
+## Anti-Patterns
+
+- **Bulk reads**: process one file at a time; only on-disk state survives compression.
+- **Line-number drift**: track line shifts after each removal.
+- **Ignoring context**: a comment may seem redundant in isolation but add value when skimming.
+- **Aggressive test cleanup**: test comments explain intent assertions alone don't show.
 
 ## UNSURE — Keep and Flag
 
